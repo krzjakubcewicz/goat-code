@@ -104,9 +104,17 @@ no model at all. That is what the end-to-end test does.
 ## Install
 
 ```
+/plugin marketplace add DietrichGebert/ponytail
+/plugin marketplace add alirezarezvani/claude-skills
 /plugin marketplace add krzjakubcewicz/goat-code
 /plugin install goat-code@goat-code
 ```
+
+Installing goat-code installs the plugins its agents load - `superpowers`,
+`ponytail` and `engineering-skills` - as dependencies. They come from other
+marketplaces, so add those first; `claude-plugins-official`, which holds
+`superpowers`, is there by default. Run `/reload-plugins` or start a new
+session afterwards.
 
 `/plugin marketplace add /path/to/goat-code` instead, for a local checkout.
 
@@ -433,7 +441,10 @@ machine-readable output.
 
 ## Skill dependencies
 
-goat-code's agents load these from other plugins. Install them alongside it:
+goat-code's agents load these from other plugins. They are declared as
+dependencies in `.claude-plugin/marketplace.json`, so installing goat-code
+installs them; on an existing install, `claude plugin update goat-code@goat-code`
+adds any that are missing (Claude Code 2.1.319 or later):
 
 | plugin | skills used |
 | --- | --- |
