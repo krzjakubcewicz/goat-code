@@ -209,6 +209,7 @@ def test_every_command_exists():
         "goat-code-status",
         "goat-code-resume",
         "goat-code-abort",
+        "goat-code-setup",
     }
 
 

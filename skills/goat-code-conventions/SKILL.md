@@ -69,6 +69,7 @@ guessed from where you happen to be standing.
 | `answer QID=answer ...` | record a grill round and count it |
 | `approve --yes\|--revise TEXT\|--abort` | record the plan approval gate |
 | `verdict` | read the verifier PASS/FAIL back and move the run on |
+| `setup [--base B]` | write a repository's config and allow rules before any run; creates no run |
 | `ledger "..."` | append to the durable progress ledger |
 | `stats` | where this run's time went: per-phase durations, cycles, remedial slices, gate outcomes |
 | `cycle` | advance to the next replan cycle |
@@ -76,8 +77,8 @@ guessed from where you happen to be standing.
 | `status` / `resume` / `finish` / `abort` | lifecycle |
 
 Exit codes: `0` success, `1` the pipeline is not in a good state (act on
-it), `2` you called it wrong, `3` `init` needs an answer before it can
-start - see the base branch, below.
+it), `2` you called it wrong, `3` `init` or `setup` needs an answer before it can
+go on - see the base branch, below.
 
 Add `--json` for machine-readable output; it works before or after the
 subcommand.

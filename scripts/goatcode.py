@@ -31,6 +31,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from goatcode import (  # noqa: E402
     brief as briefmod,
+    configure as configuremod,
     debuglog,
     diffpkg,
     dispatch as dispatchmod,
@@ -70,15 +71,15 @@ class NeedsBaseChoice(CliError):
     the user and re-runs `init --base <answer>`.
     """
 
-    def __init__(self, question):
+    def __init__(self, question, command="init"):
         self.question = question
         options = "\n".join(
             "  {}) {}".format(index, option["label"])
             for index, option in enumerate(question["options"], 1)
         )
         super().__init__(
-            "{}\n{}\n{}\n\nre-run with: init --base <branch>".format(
-                question["question"], question["context"], options
+            "{}\n{}\n{}\n\nre-run with: {} --base <branch>".format(
+                question["question"], question["context"], options, command
             )
         )
 
@@ -323,7 +324,7 @@ def cmd_run(args):
 # --------------------------------------------------------------------------
 
 
-def _pin_base_branch(args, repo):
+def _pin_base_branch(args, repo, command="init"):
     """Settle which branch this repository's runs fork from, once and for all.
 
     Returns the branch name if this call recorded it, else None.
@@ -342,7 +343,7 @@ def _pin_base_branch(args, repo):
 
     choice = runmod.base_choice(repo, configured)
     if choice["question"] and not args.force:
-        raise NeedsBaseChoice(choice["question"])
+        raise NeedsBaseChoice(choice["question"], command)
     if choice["record"] and choice["branch"]:
         runmod.record_base_branch(repo, choice["branch"])
         return choice["branch"]
@@ -496,6 +497,112 @@ def _spec_title(text):
 # --------------------------------------------------------------------------
 # stack
 # --------------------------------------------------------------------------
+
+
+# --------------------------------------------------------------------------
+# setup
+# --------------------------------------------------------------------------
+
+
+def cmd_setup(args):
+    """Settle a repository's goat-code settings without starting a run.
+
+    Everything here the first `init` would otherwise do or discover
+    mid-run, moved earlier so it can be read and edited first. It creates
+    no run, worktree or branch, and the files it leaves are ones the
+    preflight already accepts, so the next `init` starts as if it had not
+    happened - except with the settings in place.
+    """
+    repo = resolve_repo(args)
+    warnings, problems = [], []
+    fresh = not (runmod.goatcode_dir(repo) / "config.yaml").exists()
+    try:
+        added = configuremod.write_config(repo)
+    except configuremod.SetupError as exc:
+        raise CliError(str(exc))
+    # After the template, so the recorded branch replaces its documented
+    # `base_branch: null` rather than landing in a file with no comments.
+    recorded = _pin_base_branch(args, repo, command="setup")
+    config = runmod.load_config(repo)
+
+    excluded = runmod.ensure_ignored(repo)
+    gitignored = runmod.ensure_gitignore(repo) if config.get("manage_gitignore", True) else False
+
+    commands = config.get("commands")
+    try:
+        runmod.check_commands(repo, config)
+    except RunError as exc:
+        # Reported, then detected without them: init would refuse them anyway.
+        problems.append(str(exc))
+        commands = None
+    profile = stackmod.detect(repo, project_dir=config.get("project_dir"), commands=commands)
+    if not stackmod.usable(profile):
+        warnings.append(
+            "no test command detected - a run's gates would check nothing; "
+            "set commands.test in .goatcode/config.yaml"
+        )
+
+    hook, problem = configuremod.hook_interpreter(config)
+    if problem:
+        problems.append(problem)
+
+    # The path this process was started by is how the orchestrator spells it.
+    invoked = sys.argv[0] if pathlib.Path(sys.argv[0]).name == "goatcode.py" else None
+    rules = configuremod.allow_rules(config, invoked)
+    try:
+        allowed = configuremod.add_allow_rules(repo, rules)
+    except configuremod.SetupError as exc:
+        allowed = []
+        warnings.append(str(exc))
+
+    gates = {name: argv for name, argv in (profile.get("commands") or {}).items() if argv}
+    payload = {
+        "ok": not problems,
+        "repo": str(repo),
+        "config": str(runmod.goatcode_dir(repo) / "config.yaml"),
+        "added_keys": added,
+        "base_branch": config.get("base_branch"),
+        "base_branch_recorded": recorded,
+        "exclude_updated": excluded,
+        "gitignore_updated": gitignored,
+        "stack_summary": stackmod.summary_line(profile),
+        "commands": gates,
+        "python": {"hook": hook, "commands": dispatchmod.interpreter_for(config)},
+        "allow_rules": rules,
+        "allow_rules_added": allowed,
+        "settings": str(repo / configuremod.SETTINGS),
+        "warnings": warnings,
+        "problems": problems,
+    }
+
+    lines = ["goat-code setup in {}".format(repo)]
+    if fresh:
+        state = " written, every setting documented at its default"
+    elif added:
+        state = ", added {}".format(", ".join(added))
+    else:
+        state = " already has every setting"
+    lines.append("  config: .goatcode/config.yaml{}".format(state))
+    lines.append("  base:   {}{}".format(
+        config.get("base_branch") or "(none found)", " (recorded)" if recorded else ""
+    ))
+    if gitignored:
+        lines.append("  git:    added goat-code's entries to .gitignore - uncommitted, yours to review")
+    lines.append("  stack:  {}".format(stackmod.summary_line(profile)))
+    for name, argv in gates.items():
+        lines.append("    {}: {}".format(name, stackmod.command_text(argv)))
+    lines.append("  python: {} for the guard hook, `{}` in commands".format(
+        hook or "(none that runs)", dispatchmod.interpreter_for(config)
+    ))
+    lines.append("  allow:  {} in {}".format(
+        "{} rule(s) added".format(len(allowed)) if allowed else "nothing new", configuremod.SETTINGS.as_posix()
+    ))
+    lines += ["    {}".format(rule) for rule in allowed]
+    for label, entries in (("warning", warnings), ("problem", problems)):
+        lines += ["{}: {}".format(label, entry) for entry in entries]
+    lines.append("no run was started; /goat-code or `goatcode run` starts one")
+    emit(args, payload, "\n".join(lines))
+    return EXIT_FAIL if problems else EXIT_OK
 
 
 def cmd_stack(args):
@@ -1510,6 +1617,11 @@ def build_parser():
     )
     p.add_argument("--quiet", action="store_true", help="receipts only, no per-tool output")
     p.set_defaults(func=cmd_run)
+
+    p = add(sub, "setup", help="write this repository's settings and allow rules, without starting a run")
+    p.add_argument("--base", help="the branch every run forks from; recorded for later runs")
+    p.add_argument("--force", action="store_true", help="take the recommended base branch instead of asking")
+    p.set_defaults(func=cmd_setup)
 
     p = add(sub, "stack", help="stack detection")
     s = p.add_subparsers(dest="stack_command", required=True)
