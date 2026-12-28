@@ -504,3 +504,19 @@ def test_agents_depend_on_exactly_the_declared_skills():
 
     unused = EXTERNAL_SKILLS - found
     assert not unused, "declared but no agent loads it: {}".format(sorted(unused))
+
+
+def test_installing_goat_code_installs_what_its_agents_load():
+    """The marketplace entry's dependencies are what makes the list above
+    reach a user's machine. Every one lives in another marketplace, which
+    Claude Code refuses unless that marketplace is allowlisted - and declared
+    in plugin.json instead, a refused dependency installs goat-code without
+    it and goat-code then fails to load, so they live in the entry."""
+    data = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+    deps = data["plugins"][0].get("dependencies") or []
+    plugins = {skill.split(":")[0] for skill in EXTERNAL_SKILLS} | {"engineering-skills"}
+    assert {dep["name"] for dep in deps} == plugins
+    allowed = set(data.get("allowCrossMarketplaceDependenciesOn") or [])
+    assert {dep["marketplace"] for dep in deps} <= allowed
+    plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    assert "dependencies" not in plugin

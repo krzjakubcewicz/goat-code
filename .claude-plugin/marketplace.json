@@ -5,12 +5,22 @@
   "owner": {
     "name": "kjakubcewicz"
   },
+  "allowCrossMarketplaceDependenciesOn": [
+    "claude-plugins-official",
+    "ponytail",
+    "claude-code-skills"
+  ],
   "plugins": [
     {
       "name": "goat-code",
       "description": "Grill -> plan -> parallel worktree executors -> synthesize -> verify -> replan. Implements features end to end in any repo.",
       "source": "./",
-      "category": "workflow"
+      "category": "workflow",
+      "dependencies": [
+        { "name": "superpowers", "marketplace": "claude-plugins-official" },
+        { "name": "ponytail", "marketplace": "ponytail" },
+        { "name": "engineering-skills", "marketplace": "claude-code-skills" }
+      ]
     }
   ]
 }
