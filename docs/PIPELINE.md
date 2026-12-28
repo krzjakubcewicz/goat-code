@@ -246,10 +246,13 @@ python scripts/goatcode.py verify-package
 
 Runs the gates in the integration worktree, classifies failures against the
 baseline, writes `review.diff`, and assembles every path the verifier needs.
-`goat-code-verifier` reads them and writes `verdict.md`: a per-criterion table
-with evidence, gate results with pre-existing failures called out, scope
-violations, carried assumptions, and a final `VERDICT: PASS` or
-`VERDICT: FAIL`. Then it runs `goatcode verdict`, which reads that line back.
+`goat-code-verifier` reads them and writes `verdict.md`: a summary, a
+per-criterion table with evidence, gate results with pre-existing failures
+called out, issues ranked critical, major and minor, recommendations,
+carried assumptions, an approval status listing what must change, and a
+final `VERDICT: PASS` or `VERDICT: FAIL`. Critical and major issues fail
+the run; minor issues and recommendations never do, and never become
+remedial slices. Then it runs `goatcode verdict`, which reads that line back.
 
 ## `e2e`
 

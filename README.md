@@ -186,6 +186,7 @@ checkout.
 | `/goat-code "<request>"` | run the pipeline from a chat request |
 | `/goat-code --spec <file>` | run it from a markdown spec |
 | `/goat-code --clone <url> --spec <file>` | clone into this empty directory and run there |
+| `/goat-code-setup [--base <branch>]` | write `.goatcode/config.yaml`, the base branch, ignore entries and Claude Code allow rules - starts no run |
 | `/goat-code-spec [name]` | scaffold a spec file to fill in |
 | `/goat-code-status [--all]` | phase, cycle, slice states, recent ledger |
 | `/goat-code-resume` | pick up an interrupted run from its ledger |

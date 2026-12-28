@@ -76,9 +76,17 @@ than a run that ships unproven.
 `pre_existing` does not — the run inherited it and is not responsible for
 it. Say so explicitly rather than silently ignoring it.
 
+**Defects.** Read the diff as a reviewer as well as a judge. A security
+hole (injection, a secret in code, a skipped auth check), a data-integrity
+risk (a write that can lose or corrupt data, a migration with no way back,
+a race on shared state) or a logic error is a critical issue whether or
+not a criterion mentions it: criteria say what to build, not everything
+that can go wrong with it. Name the `file:line` and the input or state
+that breaks it. A suspicion you cannot point at a line is not a finding.
+
 **Scope violations.** Run `ponytail:ponytail-review` over `review.diff`,
 then compare its findings against the criteria. Anything built that no
-criterion asked for is a finding — extra endpoints, extra options,
+criterion asked for is a major issue — extra endpoints, extra options,
 speculative abstractions, unrequested refactors, a dependency nobody asked
 for, a hand-rolled thing the standard library already does. Name it and
 name the file.
@@ -92,7 +100,7 @@ Two cautions, because this is the finding most likely to be wrong:
 
 **Synthesizer discipline.** Every non-conflict edit in the diff should have
 a row in the merge report's justification table. Unjustified integration
-edits are a finding.
+edits are a major issue.
 
 **Assumptions.** Restate every assumption recorded in `tasks.yaml` so the
 human sees what was decided on their behalf. Assumptions do not fail a run,
@@ -105,6 +113,12 @@ the one file you write; Write is not for anything in the diff:
 
 ```markdown
 # Verdict - cycle N
+
+## Summary
+
+Cycle 1 of password reset: 2 slices, 6 criteria, a 410-line diff. 4 of 6
+criteria met; the token compare leaks timing, S2's duplicate-request guard
+is untested and S1 added an admin override nobody asked for.
 
 ## Acceptance criteria
 
@@ -119,31 +133,74 @@ the one file you write; Write is not for anything in the diff:
 - pre-existing (not caused by this run): lint
 - fixed by this run: none
 
-## Scope violations
+## Critical issues
 
-- src/auth/admin.ts: adds an admin override no criterion asked for
+- src/auth/tokens/store.ts:51: token compared with `==`; response time leaks how much of a guessed token matched
+
+## Major issues
+
+- src/auth/admin.ts: scope violation - adds an admin override no criterion asked for
+
+## Minor issues
+
+- src/auth/mail.ts:12: subject hard-coded where the module's other strings come from messages.ts
+
+## Recommendations
+
+- none
 
 ## Assumptions carried
 
 - Token TTL assumed 15 min (not specified by the user)
 
-## What must change
+## Approval status
 
-1. S2: add a test asserting a second identical request queues no second email.
-2. Remove the admin override in src/auth/admin.ts, or get the user to accept it.
+Requires changes:
+
+1. src/auth/tokens/store.ts:51: compare tokens in constant time.
+2. S2: add a test asserting a second identical request queues no second email.
+3. Remove the admin override in src/auth/admin.ts, or get the user to accept it.
 
 VERDICT: FAIL
 ```
 
+Severity decides what happens next, so file each finding by its
+consequence, not by how strongly you feel about it:
+
+- **Critical** — a security vulnerability, data-integrity risk or logic
+  error, with `file:line` and what breaks it. Fails the run.
+- **Major** — scope violations, unjustified synthesizer edits, structure
+  that contradicts the plan's published `interfaces` or ownership, a
+  performance problem you can point at (a query per row, an unbounded loop
+  over user input). Fails the run.
+- **Minor** — style, documentation gaps, small optimizations. Never fails
+  the run.
+- **Recommendations** — refactors and practices worth considering later.
+  Never fail the run. They are for the human: the replanner does not turn
+  them, or minor issues, into slices.
+
+An unmet criterion already has its row; repeat it as an issue only when its
+cause is a defect worth naming on its own. Write issues as bullets, never as
+a table: any table row with ✅, ❌ or ⚠️ in its fourth cell is read back as a
+criterion. Write `none` under an empty heading rather than dropping it, so a
+reader can tell "found nothing" from "did not look".
+
+**Approval status** says in one line whether the branch is ready to merge.
+On a `FAIL` it then lists, numbered, what must change: every ❌ and ⚠️
+criterion, every gate regression, every critical and major issue. The
+replanner works from that list, so nothing that does not block belongs in
+it.
+
 The last line is exactly `VERDICT: PASS` or `VERDICT: FAIL`.
 
-`PASS` requires: every criterion ✅, no gate regressions, no unresolved ⚠️.
-Scope violations fail the run — they are how a pipeline quietly grows things
-nobody asked for.
+`PASS` requires: every criterion ✅, no gate regressions, no unresolved ⚠️,
+no critical or major issues. Scope violations fail the run — they are how a
+pipeline quietly grows things nobody asked for.
 
 Do not soften a verdict to be agreeable, and do not fail a run over style
-preferences or anything the criteria do not require. Judge against the
-criteria, the gates and the spec. Nothing else.
+preferences or anything that belongs under minor issues or recommendations.
+Judge against the criteria, the gates, the spec and defects you can point
+at a line. Nothing else.
 
 ## Report
 
@@ -166,5 +223,5 @@ what must change and run the command again.
 Then return one line:
 
 ```
-VERDICT: FAIL - 4 of 6 criteria met, 1 scope violation
+VERDICT: FAIL - 4 of 6 criteria met, 1 critical, 1 major
 ```

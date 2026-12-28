@@ -49,7 +49,12 @@ def interpreter(run):
     repository for a command to name. The running interpreter is the fallback
     for a system with only ``python3``.
     """
-    configured = run.config.get("python")
+    return interpreter_for(run.config)
+
+
+def interpreter_for(config):
+    """:func:`interpreter` from a config alone, for `setup`, which has no run."""
+    configured = config.get("python")
     if configured:
         return str(configured)
     return "python" if shutil.which("python") else sys.executable

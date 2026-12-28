@@ -1,7 +1,9 @@
 # goat-code per-project configuration.
 #
-# Copy to .goatcode/config.yaml in the target repository and edit. Everything
-# is optional; anything you leave out keeps the default shown here.
+# Copy to .goatcode/config.yaml in the target repository and edit, or run
+# `goatcode setup` there, which writes it for you and records the base
+# branch. Everything is optional; anything you leave out keeps the default
+# shown here.
 #
 # Note: .goatcode/ is excluded from git via .git/info/exclude, so this file is
 # local to your machine. Commit it deliberately if your team should share

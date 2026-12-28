@@ -182,8 +182,8 @@ def runs_dir(repo):
     return goatcode_dir(repo) / "runs"
 
 
-def ensure_ignored(repo):
-    """Make sure ``.goatcode/`` never shows up in the user's git status.
+def ensure_ignored(repo, entry=GOATCODE_DIR + "/"):
+    """Make sure ``entry`` (``.goatcode/``) never shows up in the user's git status.
 
     Written to ``.git/info/exclude`` rather than ``.gitignore``: run state
     is local, per-machine scratch, and editing a tracked ``.gitignore``
@@ -192,7 +192,6 @@ def ensure_ignored(repo):
     Returns True when the entry was added by this call.
     """
     repo = pathlib.Path(repo)
-    entry = GOATCODE_DIR + "/"
 
     result = osenv.git(["rev-parse", "--git-common-dir"], cwd=repo)
     if not result.ok:
@@ -204,7 +203,7 @@ def ensure_ignored(repo):
     tracked = repo / ".gitignore"
     if tracked.exists():
         lines = [line.strip() for line in tracked.read_text(encoding="utf-8").splitlines()]
-        if entry in lines or GOATCODE_DIR in lines:
+        if entry in lines or entry.rstrip("/") in lines:
             return False
 
     exclude = git_dir / "info" / "exclude"

@@ -34,6 +34,7 @@ measurement showing it is 5-8x slower on Windows.
 Driving the pipeline itself (against a target repo):
 
 ```bash
+python scripts/goatcode.py setup                 # settings + allow rules, no run
 python scripts/goatcode.py init --prompt "..."   # or --spec FILE
 python scripts/goatcode.py next --json           # the state machine: one action
 python scripts/goatcode.py run --prompt "..."    # the same loop, driven by Python
@@ -88,7 +89,9 @@ slice sees what earlier waves merged and a user moving their branch mid-run
 changes nothing), `ledger.py` (append-only; which slices
 are finished is a tasks.yaml status, never parsed back out of the ledger),
 `dispatch.py` (renders every agent prompt), `brief.py` / `diffpkg.py` (the
-files agents are handed), `gates.py` (build/typecheck/lint/test + baseline
+files agents are handed), `configure.py` (what `setup` writes before any run:
+the config template, allow rules pinned to the CLI path, the hook's
+interpreter), `gates.py` (build/typecheck/lint/test + baseline
 classification), `stack.py` (stack detection), `merge.py` (mechanical
 integration before the synthesizer is asked anything), `report.py` (how an
 agent's result is verified, not read), `tdd.py` (walks a slice's commits to

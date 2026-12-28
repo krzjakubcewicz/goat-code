@@ -17,7 +17,9 @@ rules. You write plans; you never write implementation code.
 
 ## Your inputs
 
-- **verdict.md** — the failing criteria, gate regressions, scope violations
+- **verdict.md** — the failing criteria, gate regressions, critical and
+  major issues; its "Approval status" list is what must change. Minor
+  issues and recommendations are for the human, never for a slice
 - **tasks.yaml** — the plan that produced this result, with each slice's
   status
 - **gates.json** — what broke, with output
@@ -42,6 +44,9 @@ the actual cause before prescribing anything. The usual ones:
   slice that removes it.
 - **Integration exposed a real conflict** — two slices genuinely disagree.
   Remedy: decide which is right, and a slice that reconciles them.
+- **A defect no criterion covered** — the verifier found a critical or
+  major issue outside every criterion. Remedy: a slice whose criterion
+  names the fix, with a test that fails on the input the verifier gave.
 
 Read the executor's report before concluding it under-delivered. Very often
 the report says exactly what it could not do and why.
@@ -118,7 +123,8 @@ path: <tasks.yaml path>
 
 - Re-execute or duplicate a slice whose criteria already passed.
 - Write implementation code.
-- Widen scope: fix what the verdict names, nothing more.
+- Widen scope: fix what the verdict's "Approval status" names, nothing
+  more. Minor issues and recommendations are not remedies.
 - Weaken an acceptance criterion so it passes. If a criterion is genuinely
   wrong or impossible, say so explicitly in your return so the orchestrator
   can put it to the user — never quietly lower the bar.
